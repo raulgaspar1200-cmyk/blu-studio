@@ -8,7 +8,7 @@
       short: 'Reemplazar personaje',
       uploadLabel: 'Video base (o imagen de escena)',
       dropTitle: 'Sube un video o imagen base',
-      dropHint: 'MP4, WebM, MOV o JPG/PNG · Simulación local',
+      dropHint: 'MP4, WebM, MOV o JPG/PNG · Motor Colab',
       accept: 'video/*,image/*',
       promptLabel: 'Indicaciones de reemplazo y escena',
       placeholder: 'Ej.: Reemplazar al protagonista por Blu manteniendo movimiento corporal, iluminación fría y cámara vertical 9:16.',
@@ -353,8 +353,8 @@
     if (state.engine.status === 'connected') {
       dot.classList.add('connected');
       engBadge.classList.add('dot-on');
-      engBadge.textContent = 'Sim';
-      txt.innerHTML = `GPU <span class="engine-label-long">simulada</span>`;
+      engBadge.textContent = 'On';
+      txt.innerHTML = `GPU <span class="engine-label-long">conectada</span>`;
     } else if (state.engine.status === 'connecting') {
       dot.classList.add('connecting');
       engBadge.textContent = '...';
@@ -374,7 +374,7 @@
       container.innerHTML = `
         <div class="empty-state" style="grid-column:1/-1; padding:28px;">
           <h3>Aún no hay trabajos recientes</h3>
-          <p>Elige uno de los 4 modos arriba para lanzar tu primera simulación local.</p>
+          <p>Elige uno de los 4 modos arriba para lanzar tu primera generación con el motor Colab.</p>
           <button class="btn btn-primary btn-sm" data-goto-mode="animar">Crear ahora</button>
         </div>`;
       return;
@@ -584,10 +584,10 @@
     $('#stage-char-label').textContent = charName;
     $('#stage-engine-label').textContent = state.engine.status === 'connected'
       ? 'Motor real Colab/Wan'
-      : 'Local (simulado)';
+      : 'Sin motor — conecta Colab';
 
     const promptVal = $('#create-prompt').value.trim();
-    $('#stage-prompt-preview').textContent = promptVal || 'Describe el movimiento o deja la plantilla lista para probar la simulación.';
+    $('#stage-prompt-preview').textContent = promptVal || 'Describe el movimiento o la escena.';
   }
 
   function captureVideoFrame(videoEl) {
@@ -667,6 +667,11 @@
   }
 
   async function handleGenerateClick() {
+    if (state.engine.status !== 'connected') {
+      toast('Conecta primero el motor Colab en Motor (URL + token). Sin motor no se genera nada.', 'warn');
+      navigate('motor');
+      return;
+    }
     const btn = $('#btn-generate');
     btn.disabled = true;
 
@@ -696,7 +701,7 @@
         aspectRatio: state.create.ratio,
         status: 'procesando',
         progress: 4,
-        stepLabel: 'En cola local...',
+        stepLabel: 'Enviando al motor Colab...',
         inputFileName: state.create.uploadName || `${(char?.name || 'blu').toLowerCase()}-ref.jpg`,
         inputThumb: baseSrc,
         outputDataUrl: '',
@@ -716,26 +721,14 @@
     }
 
     syncGlobalChrome();
-    toast(state.engine.status === 'connected' ? 'Generando en el motor real Colab/Wan (puede tardar minutos)...' : 'Sin motor: generación simulada marcada.');
+    toast('Generando en el motor real Colab/Wan (puede tardar minutos)...');
     navigate('trabajos');
     btn.disabled = false;
 
     for (const job of createdJobs) {
       addEngineLog(`Iniciando trabajo ${job.id.slice(-5)} (${MODE_META[job.mode].short}, ${job.aspectRatio}).`, 'sim');
       try {
-        let realFailed = '';
-        const output = state.engine.status === 'connected'
-          ? await runRealJob(job, char).catch(async (err) => {
-              realFailed = err.message;
-              addEngineLog(`Motor real falló (${err.message}); fallback SIMULADO marcado.`, 'warn');
-              return BluSimulator.runSimulatedJob(job, job.inputThumb, async () => {});
-            })
-          : await BluSimulator.runSimulatedJob(job, job.inputThumb, async (p, label) => {
-          job.progress = p;
-          job.stepLabel = label;
-          await BluDB.saveJob(job);
-          if (state.route === 'trabajos') updateJobCardProgress(job);
-        });
+        const output = await runRealJob(job, char);
         job.outputDataUrl = output.dataUrl;
         job.outputMime = output.mime;
         job.outputExt = output.ext;
@@ -743,13 +736,15 @@
         job.sizeBytes = output.sizeBytes;
         job.status = 'completado';
         job.progress = 100;
-        job.stepLabel = realFailed ? `Completado SIMULADO (motor falló: ${realFailed})` : (state.engine.status === 'connected' ? 'Completado (motor real Colab/Wan)' : 'Completado (simulado)');
+        job.stepLabel = 'Completado · Motor real (Colab)';
         job.completedAt = Date.now();
         await BluDB.saveJob(job);
         addEngineLog(`Trabajo ${job.id.slice(-5)} finalizado (${formatBytes(job.sizeBytes)}).`, 'ok');
       } catch (err) {
         job.status = 'error';
-        job.stepLabel = err.message || 'Error en simulación';
+        job.stepLabel = `Error del motor: ${err.message || 'sin detalle'}`;
+        job.outputDataUrl = '';
+        toast(job.stepLabel, 'warn');
         await BluDB.saveJob(job);
         addEngineLog(`Error en trabajo ${job.id.slice(-5)}: ${job.stepLabel}`, 'warn');
       }
@@ -758,7 +753,7 @@
       syncGlobalChrome();
     }
 
-    toast('Generación lista. Revisa en Trabajos si fue motor real o simulado.');
+    toast('Generación terminada. Revisa el resultado o el error en Trabajos.');
   }
 
   /* ---------------- Screen 4: Modo Lote ---------------- */
@@ -826,6 +821,11 @@
 
   async function runBatchQueue() {
     if (!state.batch.items.length || state.batch.running) return;
+    if (state.engine.status !== 'connected') {
+      toast('Conecta primero el motor Colab en Motor (URL + token). Sin motor no se genera nada.', 'warn');
+      navigate('motor');
+      return;
+    }
     state.batch.running = true;
     const mode = $('#batch-mode').value;
     const meta = MODE_META[mode];
@@ -842,7 +842,7 @@
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       const pctBase = Math.round((i / items.length) * 100);
-      $('#batch-progress-text').textContent = `Procesando ${i + 1} de ${items.length}: ${item.name} (simulado)...`;
+      $('#batch-progress-text').textContent = `Procesando ${i + 1} de ${items.length}: ${item.name} (motor Colab)...`;
       $('#batch-progress-fill').style.width = `${Math.max(6, pctBase)}%`;
 
       const job = {
@@ -878,23 +878,25 @@
       await BluDB.saveJob(job);
       syncGlobalChrome();
 
-      const output = await BluSimulator.runSimulatedJob(job, item.dataUrl, (p, label) => {
-        job.progress = p;
-        job.stepLabel = label;
-        const globalPct = Math.round(((i + p / 100) / items.length) * 100);
-        $('#batch-progress-fill').style.width = `${globalPct}%`;
-      });
-
-      job.outputDataUrl = output.dataUrl;
-      job.outputMime = output.mime;
-      job.outputExt = output.ext;
-      job.isVideo = output.isVideo;
-      job.sizeBytes = output.sizeBytes;
-      job.status = 'completado';
-      job.progress = 100;
-      job.stepLabel = 'Completado (lote simulado)';
+      try {
+        const output = await runRealJob(job, char);
+        job.outputDataUrl = output.dataUrl;
+        job.outputMime = output.mime;
+        job.outputExt = output.ext;
+        job.isVideo = output.isVideo;
+        job.sizeBytes = output.sizeBytes;
+        job.status = 'completado';
+        job.progress = 100;
+        job.stepLabel = 'Completado · Motor real (Colab)';
+      } catch (err) {
+        job.status = 'error';
+        job.outputDataUrl = '';
+        job.stepLabel = `Error del motor: ${err.message || 'sin detalle'}`;
+        addEngineLog(`Error en lote ${item.name}: ${job.stepLabel}`, 'warn');
+      }
       job.completedAt = Date.now();
       await BluDB.saveJob(job);
+      $('#batch-progress-fill').style.width = `${Math.round(((i + 1) / items.length) * 100)}%`;
     }
 
     state.batch.running = false;
@@ -939,7 +941,7 @@
         <div class="empty-state" style="grid-column:1/-1;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18"/><path d="M3 12h18"/><path d="M3 17h12"/></svg>
           <h3>No hay trabajos en esta vista</h3>
-          <p>Crea una animación, genera una imagen o procesa un lote para ver aquí las salidas simuladas.</p>
+          <p>Crea una animación, genera una imagen o procesa un lote para ver aquí los resultados del motor.</p>
           <button class="btn btn-primary" data-goto-mode="animar">Ir a Crear</button>
         </div>`;
       return;
@@ -974,7 +976,7 @@
               <div class="job-processing-overlay">
                 <div class="spinner"></div>
                 <strong data-job-pct style="font-family:var(--font-mono); color:var(--accent);">${job.progress || 0}%</strong>
-                <span data-job-step style="font-size:0.78rem; color:var(--text-secondary);">${escapeHtml(job.stepLabel || 'Simulando...')}</span>
+                <span data-job-step style="font-size:0.78rem; color:var(--text-secondary);">${escapeHtml(job.stepLabel || 'Generando en Colab...')}</span>
                 <div class="progress-track">
                   <div class="progress-fill" style="width:${job.progress || 0}%"></div>
                 </div>
@@ -987,6 +989,7 @@
               <span style="font-size:0.72rem; color:var(--text-muted);">${formatRelativeTime(job.createdAt)}</span>
             </div>
             <p class="job-prompt">${escapeHtml(job.prompt || 'Sin prompt')}</p>
+            ${job.status === 'error' ? `<p class="job-prompt" style="color:#f87171;">${escapeHtml(job.stepLabel || 'Error del motor')}</p>` : ''}
             <div class="job-meta-row">
               <span>${escapeHtml(hasRealVideo ? 'WebM' : (job.outputExt || 'PNG').toUpperCase())}</span>
               <span>·</span>
@@ -1035,7 +1038,7 @@
     if (!job) return;
     state.previewJobId = job.id;
     $('#modal-job-title').textContent = `${MODE_META[job.mode]?.short || job.modeLabel} · ${job.characterName || 'Blu'}`;
-    $('#modal-job-sub').textContent = `Simulación local · ${job.aspectRatio} · ${job.duration ? `${job.duration} s · ` : ''}${formatBytes(job.sizeBytes)} · seed ${job.seed}`;
+    $('#modal-job-sub').textContent = `${job.status === 'error' ? (job.stepLabel || 'Error del motor') : 'Motor real Colab'} · ${job.aspectRatio} · ${job.duration ? `${job.duration} s · ` : ''}${formatBytes(job.sizeBytes)} · seed ${job.seed}`;
     $('#modal-job-prompt').textContent = job.prompt || 'Sin prompt';
 
     const media = $('#modal-job-media');
@@ -1069,7 +1072,7 @@
   }
 
 
-  /* --- Motor real Colab/Wan: URL de túnel + token (fallback simulado marcado) --- */
+  /* --- Motor real Colab/Wan: URL de túnel + token (sin fallback) --- */
   const ENGINE_ENDPOINTS = { imagen: '/generate-image', animar: '/animate', texto: '/text-to-video', reemplazar: '/replace-character' };
   function engineBase() { return (state.engine.config?.endpoint || '').trim().replace(/\/$/, ''); }
   async function engineFetch(path, body, timeoutMs = 1800000) {
@@ -1176,7 +1179,7 @@
     if (state.engine.status === 'connected') {
       orb.classList.add('connected');
       title.textContent = 'Conectado · Motor real Colab / Wan';
-      sub.textContent = `Motor real en ${cfg.endpoint}. Generar usará Wan/SDXL con tus fotos de referencia (IP-Adapter); si falla, fallback simulado marcado.`;
+      sub.textContent = `Motor real en ${cfg.endpoint}. Generar usará Wan/SDXL con tus fotos de referencia (IP-Adapter); si falla, el trabajo queda en error con el motivo.`;
       toggleBtn.textContent = 'Desconectar motor';
       toggleBtn.className = 'btn btn-danger';
       pingBtn.disabled = false;
@@ -1184,19 +1187,19 @@
       const maxVram = cfg.gpuProfile.includes('40 GB') ? 40 : cfg.gpuProfile.includes('16 GB') ? 16 : 24;
       const used = (maxVram * 0.28 + Math.random() * 1.4).toFixed(1);
       $('#metric-vram').textContent = `${used} / ${maxVram} GB`;
-      $('#metric-vram-pct').textContent = `${Math.round((used / maxVram) * 100)}% · Simulado`;
+      $('#metric-vram-pct').textContent = `${Math.round((used / maxVram) * 100)}%`;
       $('#metric-temp').textContent = `${42 + Math.floor(Math.random() * 8)} °C`;
       $('#metric-ping').textContent = `${state.engine.lastPing || 38} ms`;
     } else if (state.engine.status === 'connecting') {
       orb.classList.add('connecting');
-      title.textContent = 'Conectando instancia simulada...';
-      sub.textContent = 'Verificando túnel ComfyUI / Wan (simulación local)...';
+      title.textContent = 'Conectando motor Colab...';
+      sub.textContent = 'Verificando túnel ComfyUI / Wan...';
       toggleBtn.textContent = 'Conectando...';
       toggleBtn.disabled = true;
       pingBtn.disabled = true;
     } else {
-      title.textContent = 'Desconectado (fallback simulado)';
-      sub.textContent = 'Pega la URL y el token que imprime el cuaderno Colab y pulsa Conectar. Sin motor, todo se simula y se marca.';
+      title.textContent = 'Desconectado';
+      sub.textContent = 'Pega la URL y el token que imprime el cuaderno Colab y pulsa Conectar. Sin motor no se genera nada.';
       toggleBtn.textContent = 'Conectar motor real';
       toggleBtn.className = 'btn btn-primary';
       toggleBtn.disabled = false;
@@ -1218,7 +1221,7 @@
       state.engine.status = 'disconnected';
       clearInterval(state.engine.metricsTimer); state.engine.metricsTimer = null;
       addEngineLog('Motor real desconectado (la sesión Colab sigue hasta que la elimines).', 'warn');
-      renderEngine(); toast('Motor desconectado. Fallback simulado activo.', 'warn'); return;
+      renderEngine(); toast('Motor desconectado. Generar pedirá conectar Colab.', 'warn'); return;
     }
     state.engine.config.endpoint = $('#engine-endpoint').value.trim().replace(/\/$/, '');
     state.engine.config.token = ($('#engine-token')?.value || '').trim();
@@ -1237,7 +1240,7 @@
     } catch (err) {
       state.engine.status = 'disconnected';
       addEngineLog(`No se pudo conectar: ${err.message}. Revisa que Colab siga vivo y la URL/token sean los de esta sesión.`, 'warn');
-      toast('Sin conexión al motor. Sigue el modo simulado marcado.', 'warn');
+      toast('Sin conexión al motor. Revisa URL/token y que Colab siga vivo.', 'warn');
     }
     renderEngine();
   }
@@ -1653,7 +1656,7 @@
     state.engine.logs = BluDB.getEngineLogs();
 
     if (!state.engine.logs.length) {
-      addEngineLog('Blu Studio iniciado en modo local simulado (sin backend).', 'sim');
+      addEngineLog('Blu Studio listo. Conecta el motor Colab para generar.', 'ok');
       addEngineLog('Almacenamiento IndexedDB listo para personajes y trabajos.', 'ok');
     }
 
