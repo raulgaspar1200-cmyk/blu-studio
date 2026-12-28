@@ -1087,15 +1087,41 @@
       return data;
     } finally { clearTimeout(t); }
   }
+
+  /* Referencias del personaje activo -> data URLs (máx 4, reescaladas) para IP-Adapter.
+     Identidad por fotos de referencia; sin LoRA. */
+  async function dataUrlFromSrc(src, maxW = 768) {
+    try {
+      const url = src.startsWith('data:') ? src : URL.createObjectURL(await (await fetch(src)).blob());
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+      const scale = Math.min(1, maxW / (img.naturalWidth || maxW));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round((img.naturalWidth || maxW) * scale));
+      c.height = Math.max(1, Math.round((img.naturalHeight || maxW) * scale));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+      return c.toDataURL('image/jpeg', 0.85);
+    } catch { return src.startsWith('data:') ? src : ''; }
+  }
+  async function getCharReferenceDataUrls(char, max = 4) {
+    const photos = (char && char.photos && char.photos.length) ? char.photos.slice(0, max) : [{ dataUrl: getCharPrimaryPhoto(char) }];
+    const out = [];
+    for (const ph of photos) { const d = await dataUrlFromSrc(ph.dataUrl || ''); if (d) out.push(d); }
+    return out;
+  }
   async function runRealJob(job, char) {
     const path = ENGINE_ENDPOINTS[job.mode];
     if (!path) throw new Error('Modo sin endpoint real');
+    const referenceDataUrls = await getCharReferenceDataUrls(char, 4);
+    addEngineLog(`Enviando ${referenceDataUrls.length} foto(s) de referencia de ${job.characterName} al motor (IP-Adapter, sin LoRA).`, 'sim');
     const data = await engineFetch(path, {
       prompt: job.prompt, negative_prompt: job.negativePrompt,
       duration: job.duration || 5, ratio: job.aspectRatio,
       character_name: job.characterName,
+      identity_mode: 'reference-images',
       image_data_url: (job.inputThumb || '').startsWith('data:') ? job.inputThumb : '',
-      reference_data_url: (getCharPrimaryPhoto(char) || '').startsWith('data:') ? getCharPrimaryPhoto(char) : ''
+      reference_data_urls: referenceDataUrls,
+      reference_data_url: referenceDataUrls[0] || ''
     });
     if (!data.data_url) throw new Error('El motor no devolvió archivo');
     return { dataUrl: data.data_url, mime: data.mime || job.outputMime,
@@ -1150,7 +1176,7 @@
     if (state.engine.status === 'connected') {
       orb.classList.add('connected');
       title.textContent = 'Conectado · Motor real Colab / Wan';
-      sub.textContent = `Motor real en ${cfg.endpoint}. Generar usará Wan/SDXL; si falla, fallback simulado marcado.`;
+      sub.textContent = `Motor real en ${cfg.endpoint}. Generar usará Wan/SDXL con tus fotos de referencia (IP-Adapter); si falla, fallback simulado marcado.`;
       toggleBtn.textContent = 'Desconectar motor';
       toggleBtn.className = 'btn btn-danger';
       pingBtn.disabled = false;
