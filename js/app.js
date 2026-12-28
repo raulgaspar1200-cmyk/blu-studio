@@ -583,7 +583,7 @@
     $('#stage-mode-title').textContent = `${meta.short} · ${charName}`;
     $('#stage-char-label').textContent = charName;
     $('#stage-engine-label').textContent = state.engine.status === 'connected'
-      ? 'Colab sim. conectado'
+      ? 'Motor real Colab/Wan'
       : 'Local (simulado)';
 
     const promptVal = $('#create-prompt').value.trim();
@@ -716,14 +716,21 @@
     }
 
     syncGlobalChrome();
-    toast(total > 1 ? `Generando ${total} imágenes simuladas...` : 'Iniciando simulación local en Trabajos...');
+    toast(state.engine.status === 'connected' ? 'Generando en el motor real Colab/Wan (puede tardar minutos)...' : 'Sin motor: generación simulada marcada.');
     navigate('trabajos');
     btn.disabled = false;
 
     for (const job of createdJobs) {
       addEngineLog(`Iniciando trabajo ${job.id.slice(-5)} (${MODE_META[job.mode].short}, ${job.aspectRatio}).`, 'sim');
       try {
-        const output = await BluSimulator.runSimulatedJob(job, job.inputThumb, async (p, label) => {
+        let realFailed = '';
+        const output = state.engine.status === 'connected'
+          ? await runRealJob(job, char).catch(async (err) => {
+              realFailed = err.message;
+              addEngineLog(`Motor real falló (${err.message}); fallback SIMULADO marcado.`, 'warn');
+              return BluSimulator.runSimulatedJob(job, job.inputThumb, async () => {});
+            })
+          : await BluSimulator.runSimulatedJob(job, job.inputThumb, async (p, label) => {
           job.progress = p;
           job.stepLabel = label;
           await BluDB.saveJob(job);
@@ -736,7 +743,7 @@
         job.sizeBytes = output.sizeBytes;
         job.status = 'completado';
         job.progress = 100;
-        job.stepLabel = 'Completado (simulado)';
+        job.stepLabel = realFailed ? `Completado SIMULADO (motor falló: ${realFailed})` : (state.engine.status === 'connected' ? 'Completado (motor real Colab/Wan)' : 'Completado (simulado)');
         job.completedAt = Date.now();
         await BluDB.saveJob(job);
         addEngineLog(`Trabajo ${job.id.slice(-5)} finalizado (${formatBytes(job.sizeBytes)}).`, 'ok');
@@ -751,7 +758,7 @@
       syncGlobalChrome();
     }
 
-    toast('Generación simulada lista. Puedes verla o descargarla.');
+    toast('Generación lista. Revisa en Trabajos si fue motor real o simulado.');
   }
 
   /* ---------------- Screen 4: Modo Lote ---------------- */
@@ -1061,6 +1068,42 @@
     renderEngineLogs();
   }
 
+
+  /* --- Motor real Colab/Wan: URL de túnel + token (fallback simulado marcado) --- */
+  const ENGINE_ENDPOINTS = { imagen: '/generate-image', animar: '/animate', texto: '/text-to-video', reemplazar: '/replace-character' };
+  function engineBase() { return (state.engine.config?.endpoint || '').trim().replace(/\/$/, ''); }
+  async function engineFetch(path, body, timeoutMs = 1800000) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(engineBase() + path, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'Content-Type': 'application/json', 'X-Blu-Token': state.engine.config?.token || '' },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: ctrl.signal
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) throw new Error(data.error || data.detail || `Motor HTTP ${res.status}`);
+      return data;
+    } finally { clearTimeout(t); }
+  }
+  async function runRealJob(job, char) {
+    const path = ENGINE_ENDPOINTS[job.mode];
+    if (!path) throw new Error('Modo sin endpoint real');
+    const data = await engineFetch(path, {
+      prompt: job.prompt, negative_prompt: job.negativePrompt,
+      duration: job.duration || 5, ratio: job.aspectRatio,
+      character_name: job.characterName,
+      image_data_url: (job.inputThumb || '').startsWith('data:') ? job.inputThumb : '',
+      reference_data_url: (getCharPrimaryPhoto(char) || '').startsWith('data:') ? getCharPrimaryPhoto(char) : ''
+    });
+    if (!data.data_url) throw new Error('El motor no devolvió archivo');
+    return { dataUrl: data.data_url, mime: data.mime || job.outputMime,
+             ext: (data.mime || '').includes('mp4') ? 'mp4' : 'png',
+             isVideo: (data.mime || '').startsWith('video'),
+             sizeBytes: Math.round(data.data_url.length * 0.75) };
+  }
+
   function renderEngineLogs() {
     const box = $('#engine-console');
     if (!box) return;
@@ -1080,6 +1123,13 @@
     const cfg = state.engine.config || BluDB.getEngineConfig();
     $('#engine-gpu-select').value = cfg.gpuProfile;
     $('#engine-endpoint').value = cfg.endpoint || '';
+    if (!$('#engine-token')) {
+      const wrap = document.createElement('div'); wrap.className = 'form-group';
+      wrap.innerHTML = '<label class="form-label" for="engine-token">Token del motor (lo imprime Colab)</label>' +
+        '<input type="password" class="input" id="engine-token" placeholder="Pega el token de la última celda" autocomplete="off">';
+      $('#engine-endpoint').closest('.form-group').after(wrap);
+    }
+    $('#engine-token').value = cfg.token || '';
     $('#engine-workflow').value = cfg.workflow || 'wan2.1-i2v-9x16';
 
     const swDrive = $('#switch-drive-auto');
@@ -1099,8 +1149,8 @@
     orb.className = 'engine-orb';
     if (state.engine.status === 'connected') {
       orb.classList.add('connected');
-      title.textContent = 'Conectado · Colab / GPU (simulado)';
-      sub.textContent = `Sesión simulada activa con ${cfg.gpuProfile}. Lista para pruebas locales antes de conectar ComfyUI / Wan.`;
+      title.textContent = 'Conectado · Motor real Colab / Wan';
+      sub.textContent = `Motor real en ${cfg.endpoint}. Generar usará Wan/SDXL; si falla, fallback simulado marcado.`;
       toggleBtn.textContent = 'Desconectar motor';
       toggleBtn.className = 'btn btn-danger';
       pingBtn.disabled = false;
@@ -1119,9 +1169,9 @@
       toggleBtn.disabled = true;
       pingBtn.disabled = true;
     } else {
-      title.textContent = 'Desconectado (simulado)';
-      sub.textContent = 'Haz clic en conectar para iniciar la simulación de sesión Colab / GPU.';
-      toggleBtn.textContent = 'Conectar motor (simulado)';
+      title.textContent = 'Desconectado (fallback simulado)';
+      sub.textContent = 'Pega la URL y el token que imprime el cuaderno Colab y pulsa Conectar. Sin motor, todo se simula y se marca.';
+      toggleBtn.textContent = 'Conectar motor real';
       toggleBtn.className = 'btn btn-primary';
       toggleBtn.disabled = false;
       pingBtn.disabled = true;
@@ -1137,38 +1187,33 @@
     syncGlobalChrome();
   }
 
-  function toggleEngineConnection() {
+  async function toggleEngineConnection() {
     if (state.engine.status === 'connected') {
       state.engine.status = 'disconnected';
-      clearInterval(state.engine.metricsTimer);
-      state.engine.metricsTimer = null;
-      addEngineLog('Sesión Colab/GPU simulada desconectada.', 'warn');
-      renderEngine();
-      toast('Motor simulado desconectado.', 'warn');
-      return;
+      clearInterval(state.engine.metricsTimer); state.engine.metricsTimer = null;
+      addEngineLog('Motor real desconectado (la sesión Colab sigue hasta que la elimines).', 'warn');
+      renderEngine(); toast('Motor desconectado. Fallback simulado activo.', 'warn'); return;
     }
-
-    state.engine.status = 'connecting';
-    addEngineLog(`Solicitando instancia simulada ${state.engine.config.gpuProfile}...`, 'sim');
-    renderEngine();
-
-    setTimeout(() => {
-      if (state.engine.status !== 'connecting') return;
+    state.engine.config.endpoint = $('#engine-endpoint').value.trim().replace(/\/$/, '');
+    state.engine.config.token = ($('#engine-token')?.value || '').trim();
+    if (!state.engine.config.endpoint || !state.engine.config.token) {
+      toast('Pega primero la URL y el token que imprime Colab.', 'warn'); return;
+    }
+    BluDB.setEngineConfig(state.engine.config);
+    state.engine.status = 'connecting'; renderEngine();
+    const t0 = performance.now();
+    try {
+      const h = await engineFetch('/health', null, 30000);
+      state.engine.lastPing = Math.round(performance.now() - t0);
       state.engine.status = 'connected';
-      state.engine.lastPing = 28 + Math.floor(Math.random() * 26);
-      $('#btn-engine-toggle').disabled = false;
-      addEngineLog(`Conexión simulada establecida · workflow previsto: ${state.engine.config.workflow}.`, 'ok');
-      addEngineLog('Nota: no se abrió ninguna conexión real hacia Colab o ComfyUI.', 'sim');
-      renderEngine();
-      toast('Motor Colab/GPU conectado (modo simulado).');
-
-      clearInterval(state.engine.metricsTimer);
-      state.engine.metricsTimer = setInterval(() => {
-        if (state.engine.status === 'connected' && state.route === 'motor') {
-          renderEngine();
-        }
-      }, 4500);
-    }, 1150);
+      addEngineLog(`Motor real OK · GPU ${h.gpu || 'T4'} · modelos ${(h.models || []).join(', ')} · Animate ${h.animate ? 'sí' : 'no'}`, 'ok');
+      toast('Motor real conectado 💙');
+    } catch (err) {
+      state.engine.status = 'disconnected';
+      addEngineLog(`No se pudo conectar: ${err.message}. Revisa que Colab siga vivo y la URL/token sean los de esta sesión.`, 'warn');
+      toast('Sin conexión al motor. Sigue el modo simulado marcado.', 'warn');
+    }
+    renderEngine();
   }
 
   /* ---------------- Global Event Delegation ---------------- */
@@ -1529,11 +1574,14 @@
 
     // Engine controls
     $('#btn-engine-toggle').addEventListener('click', toggleEngineConnection);
-    $('#btn-engine-ping').addEventListener('click', () => {
-      state.engine.lastPing = 22 + Math.floor(Math.random() * 38);
-      addEngineLog(`Ping simulado hacia ComfyUI/Wan: ${state.engine.lastPing} ms.`, 'ok');
+    $('#btn-engine-ping').addEventListener('click', async () => {
+      const t0 = performance.now();
+      try { await engineFetch('/health', null, 30000);
+        state.engine.lastPing = Math.round(performance.now() - t0);
+        addEngineLog(`Ping real al motor: ${state.engine.lastPing} ms.`, 'ok');
+        toast(`Latencia real: ${state.engine.lastPing} ms`);
+      } catch (err) { addEngineLog(`Ping falló: ${err.message}`, 'warn'); toast('El motor no responde.', 'warn'); }
       renderEngine();
-      toast(`Latencia simulada: ${state.engine.lastPing} ms`);
     });
 
     $('#switch-drive-auto').addEventListener('click', () => {
@@ -1547,7 +1595,8 @@
 
     $('#btn-engine-save').addEventListener('click', () => {
       state.engine.config.gpuProfile = $('#engine-gpu-select').value;
-      state.engine.config.endpoint = $('#engine-endpoint').value.trim();
+      state.engine.config.endpoint = $('#engine-endpoint').value.trim().replace(/\/$/, '');
+      state.engine.config.token = ($('#engine-token')?.value || '').trim();
       state.engine.config.workflow = $('#engine-workflow').value;
       BluDB.setEngineConfig(state.engine.config);
       addEngineLog(`Configuración guardada localmente (${state.engine.config.workflow}).`, 'ok');
