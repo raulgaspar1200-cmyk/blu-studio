@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Blu Studio — Estudio de personaje y video 9:16</title>
+  <meta name="description" content="Blu Studio: PWA en español para gestionar personajes como Blu, crear y animar clips 9:16 en simulación local preparada para ComfyUI y Wan.">
+  <meta name="theme-color" content="#0b0f12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Blu Studio">
+
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar (PC) -->
+    <aside class="sidebar" aria-label="Navegación principal">
+      <div class="brand">
+        <div class="brand-mark">
+          <img src="./icons/icon-192.png" alt="Logo Blu Studio">
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">Blu Studio</span>
+          <span class="brand-sub">Simulación local · 9:16</span>
+        </div>
+      </div>
+
+      <div class="nav-section-label">Estudio</div>
+      <nav class="nav-list">
+        <button class="nav-item active" data-route="inicio" id="nav-inicio">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/></svg>
+          <span>Inicio</span>
+        </button>
+        <button class="nav-item" data-route="personajes" id="nav-personajes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+          <span>Personajes</span>
+          <span class="nav-badge" id="badge-chars">0</span>
+        </button>
+        <button class="nav-item" data-route="crear" id="nav-crear">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3V9Z"/></svg>
+          <span>Crear</span>
+        </button>
+        <button class="nav-item" data-route="lote" id="nav-lote">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="14" rx="2"/><path d="M8 6V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4"/></svg>
+          <span>Modo lote</span>
+        </button>
+      </nav>
+
+      <div class="nav-section-label">Producción</div>
+      <nav class="nav-list">
+        <button class="nav-item" data-route="trabajos" id="nav-trabajos">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18"/><path d="M3 12h18"/><path d="M3 17h12"/><circle cx="19" cy="17" r="2"/></svg>
+          <span>Trabajos</span>
+          <span class="nav-badge" id="badge-jobs">0</span>
+        </button>
+        <button class="nav-item" data-route="motor" id="nav-motor">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg>
+          <span>Motor</span>
+          <span class="nav-badge" id="badge-engine">Off</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="sidebar-active-char" id="sidebar-active-char" data-route="personajes" title="Cambiar modelo activa">
+          <img id="sidebar-char-img" src="./assets/blu-1.jpg" alt="Modelo activa">
+          <div class="char-meta">
+            <strong id="sidebar-char-name">Blu</strong>
+            <span>Modelo activa</span>
+          </div>
+        </button>
+        <button class="btn btn-teal-soft btn-sm btn-block" id="btn-install-sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          <span>Instalar app</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <a href="#inicio" class="mobile-brand" data-route="inicio">
+            <img src="./icons/icon-192.png" alt="Blu Studio">
+            <span class="brand-name">Blu Studio</span>
+          </a>
+          <span class="topbar-title" id="topbar-title">Inicio</span>
+        </div>
+
+        <div class="topbar-right">
+          <span class="sim-pill" title="Sin backend real: todo se simula localmente en el navegador">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+            <span class="sim-label-long">Simulación local</span>
+            <span class="sim-label-short">Simulado</span>
+          </span>
+
+          <button class="engine-chip" id="topbar-engine-btn" data-route="motor" title="Ver estado del motor Colab/GPU (simulado)">
+            <span class="status-dot" id="topbar-engine-dot"></span>
+            <span id="topbar-engine-text">GPU <span class="engine-label-long">desconectada</span></span>
+          </button>
+
+          <button class="btn btn-install" id="btn-install-top" aria-label="Instalar app Blu Studio">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            <span>Instalar app</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- 1. INICIO -->
+        <section class="screen active" id="screen-inicio" aria-label="Inicio">
+          <div class="hero-card">
+            <div class="hero-bg"></div>
+            <div class="hero-body">
+              <h1>Tu estudio vertical para dar vida a <span style="color: var(--accent)">Blu</span></h1>
+              <p>Gestiona tus perfiles de personaje, prepara prompts en formato 9:16 y prueba cada flujo de trabajo antes de conectar tu backend real de ComfyUI / Wan.</p>
+              <div class="hero-actions">
+                <button class="btn btn-primary" data-goto-mode="animar">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m10 8 6 4-6 4V8Z"/><circle cx="12" cy="12" r="9"/></svg>
+                  <span>Empezar a crear</span>
+                </button>
+                <button class="btn btn-secondary" data-route="personajes">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+                  <span>Ver personajes</span>
+                </button>
+              </div>
+            </div>
+            <div class="hero-side">
+              <button class="active-model-card" id="home-active-char" data-route="personajes">
+                <img id="home-char-img" src="./assets/blu-1.jpg" alt="Modelo activa">
+                <div class="active-model-info">
+                  <div class="label">Modelo activa</div>
+                  <strong id="home-char-name">Blu</strong>
+                  <span id="home-char-count">2 fotos de referencia</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <div class="notice-banner">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 9 0 4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18.2A2 2 0 0 0 3.5 21h17a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            <div><strong>Modo demostración local:</strong> no requiere cuentas ni pagos. La generación de video/imagen, la conexión Colab/GPU y el respaldo en Google Drive son <strong>simulados en tu navegador</strong> y guardan los resultados reales de vista previa en IndexedDB.</div>
+          </div>
+
+          <div class="section-heading">
+            <h2>Modos de creación</h2>
+            <button class="btn btn-ghost btn-sm" data-route="lote">Ir a modo lote →</button>
+          </div>
+
+          <div class="modes-grid">
+            <button class="mode-card" data-goto-mode="reemplazar" id="mode-card-reemplazar">
+              <div class="mode-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="m4 20 17-17"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>
+              </div>
+              <div class="mode-copy">
+                <h3>Reemplazar personaje en video</h3>
+                <p>Sube un clip base y sustituye al protagonista por Blu u otra modelo activa manteniendo la pose y cámara.</p>
+                <div class="mode-meta">
+                  <span>Video + Personaje</span>
+                  <span>9:16</span>
+                  <span>Simulado</span>
+                </div>
+              </div>
+            </button>
+
+            <button class="mode-card" data-goto-mode="animar" id="mode-card-animar">
+              <div class="mode-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3V9Z"/></svg>
+              </div>
+              <div class="mode-copy">
+                <h3>Animar imagen</h3>
+                <p>Convierte una fotografía fija en un clip vertical 9:16 con indicaciones de movimiento, mirada y cámara.</p>
+                <div class="mode-meta">
+                  <span>Imagen → Video</span>
+                  <span>3–10 s</span>
+                  <span>Simulado</span>
+                </div>
+              </div>
+            </button>
+
+            <button class="mode-card" data-goto-mode="texto" id="mode-card-texto">
+              <div class="mode-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M4 12h10"/><path d="M4 17h7"/><path d="m17 14 4 3-4 3v-6Z"/></svg>
+              </div>
+              <div class="mode-copy">
+                <h3>Texto a video</h3>
+                <p>Describe la escena, iluminación y movimiento para previsualizar un storyboard animado en formato vertical.</p>
+                <div class="mode-meta">
+                  <span>Prompt → Video</span>
+                  <span>9:16</span>
+                  <span>Simulado</span>
+                </div>
+              </div>
+            </button>
+
+            <button class="mode-card" data-goto-mode="imagen" id="mode-card-imagen">
+              <div class="mode-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>
+              </div>
+              <div class="mode-copy">
+                <h3>Generar imágenes</h3>
+                <p>Crea retratos y fotogramas de referencia listos para animar después o agregar al perfil del personaje.</p>
+                <div class="mode-meta">
+                  <span>Prompt + Ref</span>
+                  <span>PNG descargable</span>
+                  <span>Simulado</span>
+                </div>
+              </div>
+            </button>
+          </div>
+
+          <div class="section-heading">
+            <h2>Trabajos recientes</h2>
+            <button class="btn btn-ghost btn-sm" data-route="trabajos">Ver todos →</button>
+          </div>
+          <div class="recent-grid" id="home-recent-jobs"></div>
+        </section>
+
+        <!-- 2. PERSONAJES -->
+        <section class="screen" id="screen-personajes" aria-label="Personajes">
+          <div class="page-header">
+            <div>
+              <h1>Personajes</h1>
+              <p>Sube fotos de Blu u otros avatares, guarda varios perfiles en tu dispositivo y elige cuál es la modelo activa.</p>
+            </div>
+            <button class="btn btn-primary" id="btn-new-char">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+              <span>Nuevo personaje</span>
+            </button>
+          </div>
+
+          <div class="storage-bar">
+            <span id="storage-summary">Almacenamiento local: IndexedDB + localStorage (0 perfiles guardados).</span>
+            <span class="tag tag-teal">Solo local · Sin nube</span>
+          </div>
+
+          <div class="characters-grid" id="characters-grid"></div>
+        </section>
+
+        <!-- 3. CREAR -->
+        <section class="screen" id="screen-crear" aria-label="Crear">
+          <div class="page-header">
+            <div>
+              <h1>Crear</h1>
+              <p>Configura tu prompt, referencia visual, duración y formato 9:16. La salida se genera localmente en modo simulado.</p>
+            </div>
+          </div>
+
+          <div class="mode-tabs" role="tablist" aria-label="Modo de generación">
+            <button class="mode-tab" role="tab" data-mode="reemplazar" id="tab-mode-reemplazar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="m4 20 17-17"/><path d="M21 16v5h-5"/></svg>
+              <span>Reemplazar personaje</span>
+            </button>
+            <button class="mode-tab active" role="tab" data-mode="animar" id="tab-mode-animar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3V9Z"/></svg>
+              <span>Animar imagen</span>
+            </button>
+            <button class="mode-tab" role="tab" data-mode="texto" id="tab-mode-texto">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M4 12h10"/><path d="M4 17h7"/></svg>
+              <span>Texto a video</span>
+            </button>
+            <button class="mode-tab" role="tab" data-mode="imagen" id="tab-mode-imagen">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>
+              <span>Generar imágenes</span>
+            </button>
+          </div>
+
+          <div class="create-layout">
+            <div class="panel">
+              <div class="form-group">
+                <div class="form-label-row">
+                  <label class="form-label" for="create-char-select">Personaje / Modelo</label>
+                  <button class="btn btn-ghost btn-sm" data-route="personajes">Administrar perfiles</button>
+                </div>
+                <select class="select" id="create-char-select"></select>
+              </div>
+
+              <!-- Upload Foto / Video -->
+              <div class="form-group" id="create-upload-group">
+                <div class="form-label-row">
+                  <label class="form-label" id="create-upload-label">Imagen de entrada</label>
+                  <button type="button" class="btn btn-teal-soft btn-sm" id="btn-use-active-photo">Usar foto de modelo activa</button>
+                </div>
+
+                <div class="dropzone" id="create-dropzone" tabindex="0" role="button" aria-label="Subir archivo">
+                  <div class="dropzone-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+                  </div>
+                  <strong id="dropzone-title">Sube una imagen o arrástrala aquí</strong>
+                  <span id="dropzone-hint">JPG, PNG o WebP · Guardado localmente en memoria</span>
+                </div>
+                <input type="file" id="create-file-input" class="hidden" accept="image/*">
+
+                <div class="upload-preview hidden" id="create-upload-preview">
+                  <img id="create-preview-img" src="" alt="Vista previa" class="hidden">
+                  <video id="create-preview-video" controls muted playsinline class="hidden"></video>
+                  <div class="upload-preview-info">
+                    <strong id="create-file-name">archivo.jpg</strong>
+                    <span id="create-file-meta">Listo para simulación</span>
+                  </div>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-upload" aria-label="Quitar archivo">Quitar</button>
+                </div>
+              </div>
+
+              <!-- Prompt -->
+              <div class="form-group">
+                <div class="form-label-row">
+                  <label class="form-label" for="create-prompt" id="create-prompt-label">Texto de movimiento / prompt</label>
+                  <span class="form-hint">Español o inglés</span>
+                </div>
+                <textarea class="textarea" id="create-prompt" placeholder="Ej.: Blu sonríe suavemente y gira la cabeza hacia la cámara, luz turquesa lateral de estudio, movimiento de cámara lento..."></textarea>
+                <div class="chip-row" id="motion-chips">
+                  <button type="button" class="chip" data-snippet="Cámara lenta acercándose al rostro">Zoom suave</button>
+                  <button type="button" class="chip" data-snippet="Luz turquesa cinematográfica lateral">Luz turquesa</button>
+                  <button type="button" class="chip" data-snippet="Giro natural de cabeza y parpadeo realista">Mirada viva</button>
+                  <button type="button" class="chip" data-snippet="Plano vertical editorial con fondo desenfocado">Fondo bokeh</button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="create-negative">Prompt negativo (opcional)</label>
+                <input type="text" class="input" id="create-negative" placeholder="borroso, deformación facial, parpadeo brusco, marcas de agua">
+              </div>
+
+              <div class="seg-grid">
+                <div class="form-group" id="create-duration-group">
+                  <label class="form-label">Duración</label>
+                  <div class="chip-row" id="duration-chips">
+                    <button type="button" class="chip" data-duration="3">3 s</button>
+                    <button type="button" class="chip active" data-duration="5">5 s</button>
+                    <button type="button" class="chip" data-duration="8">8 s</button>
+                    <button type="button" class="chip" data-duration="10">10 s</button>
+                  </div>
+                </div>
+
+                <div class="form-group hidden" id="create-count-group">
+                  <label class="form-label">Cantidad de imágenes</label>
+                  <div class="chip-row" id="count-chips">
+                    <button type="button" class="chip active" data-count="1">1</button>
+                    <button type="button" class="chip" data-count="2">2</button>
+                    <button type="button" class="chip" data-count="4">4</button>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Formato</label>
+                  <div class="chip-row" id="ratio-chips">
+                    <button type="button" class="chip active" data-ratio="9:16">9:16 Vertical</button>
+                    <button type="button" class="chip" data-ratio="1:1">1:1</button>
+                    <button type="button" class="chip" data-ratio="16:9">16:9</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Preview & Generate Stage -->
+            <div class="panel preview-stage">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Vista previa de salida</h2>
+                  <p class="panel-sub">Encuadre y parámetros actuales</p>
+                </div>
+                <span class="tag tag-warn">Simulado</span>
+              </div>
+
+              <div class="stage-frame-wrap">
+                <div class="stage-frame" id="stage-frame">
+                  <img id="stage-img" src="./assets/blu-1.jpg" alt="Referencia del escenario">
+                  <div class="stage-overlay">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                      <span class="tag tag-neutral" id="stage-ratio-tag">9:16</span>
+                      <span class="tag tag-teal" id="stage-dur-tag">5 s</span>
+                    </div>
+                    <div class="stage-bottom">
+                      <strong id="stage-mode-title">Animar imagen · Blu</strong>
+                      <span id="stage-prompt-preview">Describe el movimiento o deja la plantilla lista para probar la simulación.</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="spec-list">
+                <div class="spec-item">
+                  <span>Motor actual</span>
+                  <strong id="stage-engine-label">Local (simulado)</strong>
+                </div>
+                <div class="spec-item">
+                  <span>Respaldo Drive</span>
+                  <strong>Pendiente (sim.)</strong>
+                </div>
+                <div class="spec-item">
+                  <span>Personaje</span>
+                  <strong id="stage-char-label">Blu</strong>
+                </div>
+                <div class="spec-item">
+                  <span>Formato final</span>
+                  <strong id="stage-output-type">WebM / Canvas</strong>
+                </div>
+              </div>
+
+              <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-generate">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m10 8 6 4-6 4V8Z"/><circle cx="12" cy="12" r="9"/></svg>
+                <span id="btn-generate-text">Generar (simulado)</span>
+              </button>
+              <p class="form-hint" style="text-align:center; margin:10px 0 0;">Sin GPU remota: genera un archivo real de prueba en tu dispositivo y lo envía a Trabajos.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. MODO LOTE -->
+        <section class="screen" id="screen-lote" aria-label="Modo lote">
+          <div class="page-header">
+            <div>
+              <h1>Modo lote</h1>
+              <p>Sube varias imágenes a la vez para animarlas o generar variantes en tanda con la misma configuración vertical 9:16.</p>
+            </div>
+            <button class="btn btn-ghost btn-sm hidden" id="btn-batch-clear">Vaciar cola</button>
+          </div>
+
+          <div class="batch-layout">
+            <div class="panel">
+              <div class="dropzone" id="batch-dropzone" tabindex="0" role="button" aria-label="Subir múltiples imágenes">
+                <div class="dropzone-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="14" rx="2"/><path d="M8 6V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4"/><path d="M9.5 10v6M6.5 13h6"/></svg>
+                </div>
+                <strong>Selecciona o arrastra varias imágenes</strong>
+                <span>Puedes cargar 2, 5, 10 o más fotos · Cada una generará su propio trabajo simulado</span>
+              </div>
+              <input type="file" id="batch-file-input" class="hidden" accept="image/*" multiple>
+
+              <div class="batch-queue" id="batch-queue"></div>
+
+              <div class="notice-banner info hidden" id="batch-progress-banner" style="margin-top:16px; margin-bottom:0;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                <div style="flex:1;">
+                  <strong id="batch-progress-text">Procesando lote simulado...</strong>
+                  <div class="progress-track" style="margin-top:8px;">
+                    <div class="progress-fill" id="batch-progress-fill" style="width:0%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Ajustes de la tanda</h2>
+                  <p class="panel-sub">Aplicados a toda la cola</p>
+                </div>
+                <span class="tag tag-warn">Simulado</span>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="batch-mode">Operación</label>
+                <select class="select" id="batch-mode">
+                  <option value="animar">Animar imágenes (Video 9:16)</option>
+                  <option value="imagen">Generar variantes de imagen</option>
+                  <option value="reemplazar">Reemplazar personaje (simulado)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="batch-char">Personaje activo</label>
+                <select class="select" id="batch-char"></select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="batch-prompt">Prompt / movimiento global</label>
+                <textarea class="textarea" id="batch-prompt" placeholder="Movimiento de cámara sutil hacia adelante, iluminación turquesa limpia, expresión natural..."></textarea>
+              </div>
+
+              <div class="seg-grid">
+                <div class="form-group">
+                  <label class="form-label">Duración</label>
+                  <div class="chip-row" id="batch-duration-chips">
+                    <button type="button" class="chip" data-duration="3">3 s</button>
+                    <button type="button" class="chip active" data-duration="5">5 s</button>
+                    <button type="button" class="chip" data-duration="8">8 s</button>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Formato</label>
+                  <div class="chip-row" id="batch-ratio-chips">
+                    <button type="button" class="chip active" data-ratio="9:16">9:16</button>
+                    <button type="button" class="chip" data-ratio="1:1">1:1</button>
+                  </div>
+                </div>
+              </div>
+
+              <button type="button" class="btn btn-secondary btn-sm btn-block" id="btn-batch-add-samples" style="margin-bottom:10px;">
+                + Cargar imágenes de ejemplo de Blu
+              </button>
+
+              <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-batch-run" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10 8 6 4-6 4V8Z"/><circle cx="12" cy="12" r="9"/></svg>
+                <span id="btn-batch-run-text">Procesar lote (0)</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. TRABAJOS -->
+        <section class="screen" id="screen-trabajos" aria-label="Trabajos">
+          <div class="page-header">
+            <div>
+              <h1>Trabajos</h1>
+              <p>Revisa el estado de tus generaciones simuladas, previsualiza, descarga el archivo o simula el respaldo en Google Drive.</p>
+            </div>
+            <button class="btn btn-primary" data-goto-mode="animar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+              <span>Nuevo trabajo</span>
+            </button>
+          </div>
+
+          <div class="filter-bar">
+            <div class="chip-row" id="jobs-status-filters">
+              <button class="chip active" data-filter="todos">Todos</button>
+              <button class="chip" data-filter="completado">Completados</button>
+              <button class="chip" data-filter="procesando">En proceso</button>
+              <button class="chip" data-filter="pendiente_drive">Drive pendiente</button>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="btn-clear-completed">Limpiar simulados</button>
+          </div>
+
+          <div class="jobs-grid" id="jobs-grid"></div>
+        </section>
+
+        <!-- 6. MOTOR -->
+        <section class="screen" id="screen-motor" aria-label="Motor">
+          <div class="page-header">
+            <div>
+              <h1>Motor Colab / GPU</h1>
+              <p>Panel preparado para conectar un backend real de <strong>ComfyUI / Wan</strong> en Google Colab o servidor remoto más adelante.</p>
+            </div>
+            <span class="tag tag-warn">Conexión simulada</span>
+          </div>
+
+          <div class="notice-banner">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 9 0 4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18.2A2 2 0 0 0 3.5 21h17a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            <div><strong>Sin backend real conectado:</strong> el botón Conectar simula el enlace con una instancia Colab/GPU para validar flujos. Cuando despliegues tu túnel de ComfyUI / Wan, podrás guardar su URL en la configuración inferior.</div>
+          </div>
+
+          <div class="engine-grid">
+            <div class="panel engine-hero-panel">
+              <div class="engine-state-info">
+                <div class="engine-orb" id="engine-orb">
+                  <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg>
+                </div>
+                <div>
+                  <h2 id="engine-status-title">Desconectado (simulado)</h2>
+                  <p id="engine-status-sub">Haz clic en conectar para iniciar la simulación de sesión Colab / GPU.</p>
+                </div>
+              </div>
+              <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button class="btn btn-primary" id="btn-engine-toggle">Conectar motor (simulado)</button>
+                <button class="btn btn-secondary" id="btn-engine-ping" disabled>Probar latencia</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <span>GPU asignada</span>
+              <strong id="metric-gpu">—</strong>
+              <small>Instancia simulada</small>
+            </div>
+            <div class="metric-card">
+              <span>VRAM en uso</span>
+              <strong id="metric-vram">0 / 24 GB</strong>
+              <small id="metric-vram-pct">Inactiva</small>
+            </div>
+            <div class="metric-card">
+              <span>Temperatura</span>
+              <strong id="metric-temp">— °C</strong>
+              <small>Telemetría simulada</small>
+            </div>
+            <div class="metric-card">
+              <span>Latencia túnel</span>
+              <strong id="metric-ping">— ms</strong>
+              <small>ComfyUI / Wan (pendiente)</small>
+            </div>
+          </div>
+
+          <div class="engine-grid">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Configuración ComfyUI / Wan</h2>
+                  <p class="panel-sub">Guardada localmente para integración futura</p>
+                </div>
+                <span class="tag tag-neutral">Local</span>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="engine-gpu-select">Perfil de GPU simulada</label>
+                <select class="select" id="engine-gpu-select">
+                  <option value="NVIDIA L4 · 24 GB">NVIDIA L4 · 24 GB (Colab Pro)</option>
+                  <option value="NVIDIA A100 · 40 GB">NVIDIA A100 · 40 GB (Colab Pro+)</option>
+                  <option value="Tesla T4 · 16 GB">Tesla T4 · 16 GB (Gratis)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="engine-endpoint">URL backend ComfyUI / túnel Colab</label>
+                <input type="url" class="input" id="engine-endpoint" placeholder="https://tu-tunel-comfyui.trycloudflare.com">
+                <span class="form-hint">Todavía no se hacen peticiones reales desde esta versión simulada.</span>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="engine-workflow">Workflow base previsto</label>
+                <select class="select" id="engine-workflow">
+                  <option value="wan2.1-i2v-9x16">Wan 2.1 · Image-to-Video 9:16</option>
+                  <option value="wan2.1-v2v-swap">Wan 2.1 · Reemplazo de personaje</option>
+                  <option value="wan2.1-t2v">Wan 2.1 · Texto a video</option>
+                  <option value="flux-pulid-blu">Flux + PuLID · Consistencia Blu</option>
+                </select>
+              </div>
+
+              <div class="switch-row">
+                <div class="switch-copy">
+                  <strong>Auto-respaldo en Google Drive</strong>
+                  <span>Pendiente / simulado (sin OAuth real)</span>
+                </div>
+                <button type="button" class="switch" id="switch-drive-auto" role="switch" aria-checked="false"></button>
+              </div>
+
+              <div class="switch-row">
+                <div class="switch-copy">
+                  <strong>Optimizar caché para móvil</strong>
+                  <span>Mantiene miniaturas ligeras en IndexedDB</span>
+                </div>
+                <button type="button" class="switch on" id="switch-mobile-opt" role="switch" aria-checked="true"></button>
+              </div>
+
+              <div style="margin-top:16px; display:flex; justify-content:flex-end;">
+                <button class="btn btn-teal-soft btn-sm" id="btn-engine-save">Guardar configuración</button>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Registro del motor</h2>
+                  <p class="panel-sub">Eventos locales en vivo</p>
+                </div>
+                <button class="btn btn-ghost btn-sm" id="btn-clear-logs">Limpiar</button>
+              </div>
+              <div class="console-box" id="engine-console"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Bottom Navigation (Mobile) -->
+    <nav class="bottom-nav" aria-label="Navegación móvil">
+      <button class="bnav-item active" data-route="inicio">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/></svg>
+        <span>Inicio</span>
+      </button>
+      <button class="bnav-item" data-route="personajes">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+        <span>Modelos</span>
+      </button>
+      <button class="bnav-item" data-route="crear">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3V9Z"/></svg>
+        <span>Crear</span>
+      </button>
+      <button class="bnav-item" data-route="lote">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="14" rx="2"/><path d="M8 6V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4"/></svg>
+        <span>Lote</span>
+      </button>
+      <button class="bnav-item" data-route="trabajos">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18"/><path d="M3 12h18"/><path d="M3 17h12"/></svg>
+        <span>Trabajos</span>
+      </button>
+      <button class="bnav-item" data-route="motor">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
+        <span>Motor</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal: Crear / Editar Personaje -->
+  <div class="modal-backdrop" id="modal-char" role="dialog" aria-modal="true" aria-labelledby="modal-char-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modal-char-title">Nuevo personaje</h2>
+        <button class="btn btn-ghost btn-sm" data-close-modal="modal-char" aria-label="Cerrar">✕</button>
+      </div>
+      <form id="form-char">
+        <input type="hidden" id="char-id">
+        <div class="form-group">
+          <label class="form-label" for="char-name">Nombre del personaje *</label>
+          <input type="text" class="input" id="char-name" required maxlength="40" placeholder="Ej.: Blu, Nova, Avatar 2">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="char-role">Etiqueta / estilo</label>
+          <input type="text" class="input" id="char-role" maxlength="60" placeholder="Ej.: Protagonista principal · Editorial">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="char-trigger">Palabra clave / trigger (para Wan / LoRA)</label>
+          <input type="text" class="input" id="char-trigger" maxlength="40" placeholder="Ej.: blu_avatar">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="char-notes">Notas de apariencia o vestuario</label>
+          <textarea class="textarea" id="char-notes" rows="3" placeholder="Cabello bob oscuro con reflejos turquesa, chaqueta minimalista negra, luz lateral suave..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Fotos de referencia</label>
+          <div class="dropzone" id="char-modal-dropzone" style="min-height:92px; padding:14px;">
+            <strong>Añadir una o varias fotos</strong>
+            <span>Se guardan en IndexedDB dentro de este navegador</span>
+          </div>
+          <input type="file" id="char-modal-files" class="hidden" accept="image/*" multiple>
+          <div class="char-thumbs" id="char-modal-thumbs" style="margin-top:8px;"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-char">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar perfil</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Vista previa de trabajo -->
+  <div class="modal-backdrop" id="modal-job" role="dialog" aria-modal="true" aria-labelledby="modal-job-title">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="modal-job-title">Vista previa</h2>
+          <p class="panel-sub" id="modal-job-sub">Simulación local</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" data-close-modal="modal-job" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="lightbox-media" id="modal-job-media"></div>
+      <p style="margin:0 0 12px; font-size:0.88rem; color:var(--text-secondary);" id="modal-job-prompt"></p>
+      <div class="drive-row" id="modal-job-drive"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="modal-job-duplicate">Usar en Crear</button>
+        <button type="button" class="btn btn-primary" id="modal-job-download">Descargar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Guía de instalación PWA -->
+  <div class="modal-backdrop" id="modal-install" role="dialog" aria-modal="true" aria-labelledby="modal-install-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modal-install-title">Instalar Blu Studio</h2>
+        <button class="btn btn-ghost btn-sm" data-close-modal="modal-install" aria-label="Cerrar">✕</button>
+      </div>
+      <p style="margin-top:0; font-size:0.9rem; color:var(--text-secondary);" id="install-modal-desc">
+        Tu navegador no ha mostrado todavía el aviso automático de instalación (<code>beforeinstallprompt</code>). Puedes instalar Blu Studio manualmente así (en teléfono requiere abrirla desde <strong>HTTPS</strong>):
+      </p>
+      <div class="panel" style="padding:14px; background:var(--bg-input); margin-bottom:12px;">
+        <strong style="font-size:0.86rem; color:var(--accent);">Android / Chrome / Edge</strong>
+        <p style="margin:4px 0 0; font-size:0.83rem; color:var(--text-secondary);">Abre el menú del navegador (⋮) y pulsa <strong>«Instalar aplicación»</strong> o <strong>«Añadir a pantalla de inicio»</strong>.</p>
+      </div>
+      <div class="panel" style="padding:14px; background:var(--bg-input);">
+        <strong style="font-size:0.86rem; color:var(--accent);">iPhone / iPad (Safari)</strong>
+        <p style="margin:4px 0 0; font-size:0.83rem; color:var(--text-secondary);">Pulsa el botón <strong>Compartir</strong> y elige <strong>«Añadir a pantalla de inicio»</strong>.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close-modal="modal-install">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Input auxiliar para añadir fotos a un personaje existente -->
+  <input type="file" id="quick-char-photo-input" class="hidden" accept="image/*" multiple>
+
+  <!-- Toasts -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="./js/db.js"></script>
+  <script src="./js/simulator.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

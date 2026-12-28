@@ -1,0 +1,57 @@
+{
+  "name": "Blu Studio",
+  "short_name": "Blu Studio",
+  "description": "Estudio creativo PWA para gestión de personajes, generación y animación de video 9:16 (simulación local preparada para ComfyUI/Wan).",
+  "lang": "es",
+  "dir": "ltr",
+  "start_url": "./index.html#inicio",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0f12",
+  "theme_color": "#0b0f12",
+  "categories": ["photo", "video", "productivity", "multimedia"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Crear video 9:16",
+      "short_name": "Crear",
+      "description": "Abrir el editor para animar o reemplazar personaje",
+      "url": "./index.html#crear",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Personajes",
+      "short_name": "Personajes",
+      "description": "Gestionar perfiles y modelo activa",
+      "url": "./index.html#personajes",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Trabajos",
+      "short_name": "Trabajos",
+      "description": "Ver renders simulados y descargas",
+      "url": "./index.html#trabajos",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
